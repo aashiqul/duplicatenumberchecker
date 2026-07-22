@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Number Ledger — Staff vs Customer Phone Matcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg: #F5F6F4;
+    --card: #FFFFFF;
+    --line: #DDE2E0;
+    --ink: #16211E;
+    --ink-soft: #56635F;
+    --teal: #0F6E63;
+    --teal-dark: #0A4F47;
+    --amber: #C24914;
+    --amber-bg: #FBEAE0;
+    --teal-bg: #E4F1EE;
+    --mono: 'IBM Plex Mono', monospace;
+    --display: 'Space Grotesk', sans-serif;
+    --body: 'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--body);
+    padding:32px 20px 80px;
+    line-height:1.5;
+  }
+  .wrap{max-width:1000px;margin:0 auto;}
+
+  header{margin-bottom:32px;}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:var(--display);
+    font-size:32px;
+    font-weight:700;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  header p{margin:0;color:var(--ink-soft);font-size:15px;max-width:640px;}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+  @media (max-width:760px){.grid{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px;
+  }
+  .card h2{
+    font-family:var(--display);
+    font-size:15px;
+    font-weight:600;
+    margin:0 0 4px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .step-num{
+    font-family:var(--mono);
+    font-size:12px;
+    background:var(--teal);
+    color:#fff;
+    width:20px;height:20px;
+    border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .card .hint{font-size:13px;color:var(--ink-soft);margin:0 0 14px;}
+
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:8px;
+    padding:20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+    font-size:13px;
+    color:var(--ink-soft);
+  }
+  .dropzone:hover, .dropzone.drag{border-color:var(--teal);background:var(--teal-bg);}
+  .dropzone strong{color:var(--teal-dark);}
+  input[type=file]{display:none;}
+
+  .file-status{
+    margin-top:10px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--teal-dark);
+    display:none;
+  }
+  .file-status.show{display:block;}
+  .file-status.error{color:var(--amber);}
+
+  textarea{
+    width:100%;
+    min-height:132px;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    padding:12px;
+    font-family:var(--mono);
+    font-size:13px;
+    resize:vertical;
+    color:var(--ink);
+    background:#FCFCFB;
+  }
+  textarea:focus{outline:none;border-color:var(--teal);}
+
+  .tabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line);}
+  .tab-btn{
+    font-family:var(--body);
+    font-size:13px;
+    font-weight:600;
+    color:var(--ink-soft);
+    background:none;
+    border:none;
+    padding:8px 4px 10px;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    margin-bottom:-1px;
+  }
+  .tab-btn.active{color:var(--teal-dark);border-bottom-color:var(--teal);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .actions{display:flex;justify-content:center;margin:20px 0 28px;}
+  button.primary{
+    background:var(--teal);
+    color:#fff;
+    border:none;
+    font-family:var(--display);
+    font-weight:600;
+    font-size:15px;
+    padding:13px 32px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:background .15s, transform .1s;
+  }
+  button.primary:hover{background:var(--teal-dark);}
+  button.primary:active{transform:scale(0.98);}
+  button.primary:disabled{background:#B7C2BF;cursor:not-allowed;}
+
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    margin-bottom:28px;
+  }
+  @media (max-width:640px){.stats{grid-template-columns:repeat(2,1fr);}}
+  .stat{background:var(--card);padding:16px;text-align:center;}
+  .stat .n{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--teal-dark);}
+  .stat.warn .n{color:var(--amber);}
+  .stat .l{font-size:11.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+
+  .results{display:none;}
+  .results.show{display:block;}
+
+  section.result-block{margin-bottom:26px;}
+  section.result-block h3{
+    font-family:var(--display);
+    font-size:16px;
+    margin:0 0 4px;
+    display:flex;align-items:center;gap:8px;
+  }
+  section.result-block .desc{font-size:13px;color:var(--ink-soft);margin:0 0 12px;}
+  .badge{
+    font-family:var(--mono);
+    font-size:11px;
+    padding:2px 8px;
+    border-radius:20px;
+    background:var(--teal-bg);
+    color:var(--teal-dark);
+  }
+  .badge.warn{background:var(--amber-bg);color:var(--amber);}
+
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  thead th{
+    text-align:left;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    color:var(--ink-soft);
+    background:#F0F2F1;
+    padding:10px 14px;
+    font-weight:600;
+  }
+  tbody td{
+    padding:10px 14px;
+    font-size:13.5px;
+    border-top:1px solid var(--line);
+  }
+  td.num{font-family:var(--mono);font-weight:500;letter-spacing:.02em;}
+  tbody tr:hover{background:#FAFAF9;}
+  .empty-note{
+    font-size:13px;
+    color:var(--ink-soft);
+    font-style:italic;
+    padding:14px 4px;
+  }
+  .tag{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:11px;
+    padding:1px 7px;
+    border-radius:4px;
+    background:var(--teal-bg);
+    color:var(--teal-dark);
+    margin-right:4px;
+  }
+  .export-btn{
+    font-family:var(--body);
+    font-size:12.5px;
+    color:var(--teal-dark);
+    background:none;
+    border:1px solid var(--line);
+    padding:5px 12px;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .export-btn:hover{border-color:var(--teal);}
+  .block-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+
+  .footnote{font-size:12px;color:var(--ink-soft);margin-top:36px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"></div>
+    <h1>Staff vs Customer Phone Matcher</h1>
+    <p>কর্মীদে নাম্বার প্রথম বক্সে এবং জি-ব্যাংকার থেকে ডাউনলোডকৃত এক্সল ফাইল দ্বিতীয় বক্সে আপলোড করা করতে হবে</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2><span class="step-num">1</span> Staff phone numbers</h2>
+      <p class="hint">Paste a column of staff numbers, or upload an Excel file (PIN/Code, Name, Phone columns work best — plain numbers work too).</p>
+      <div class="tabs">
+        <button class="tab-btn active" data-group="staff" data-mode="paste">Paste numbers</button>
+        <button class="tab-btn" data-group="staff" data-mode="excel">Upload Excel file</button>
+      </div>
+      <div class="tab-panel active" data-group="staff" id="tab-staff-paste">
+        <textarea id="staffPasteInput" placeholder="01712345678
+01898765432
++880 1911-222333
+..."></textarea>
+      </div>
+      <div class="tab-panel" data-group="staff" id="tab-staff-excel">
+        <div class="dropzone" id="staffExcelDropzone">
+          Drop a <strong>.xlsx / .xls / .csv</strong> file here, or click to browse
+        </div>
+        <input type="file" id="staffExcelFileInput" accept=".xlsx,.xls,.csv">
+        <div class="file-status" id="staffExcelFileStatus"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step-num">2</span> Customer / transaction data</h2>
+      <p class="hint">Either paste a column of numbers copied from Excel, or upload the Excel file directly.</p>
+      <div class="tabs">
+        <button class="tab-btn active" data-group="customer" data-mode="paste">Paste numbers</button>
+        <button class="tab-btn" data-group="customer" data-mode="excel">Upload Excel file</button>
+      </div>
+      <div class="tab-panel active" data-group="customer" id="tab-customer-paste">
+        <textarea id="customerPasteInput" placeholder="01712345678
+01898765432
++880 1911-222333
+..."></textarea>
+      </div>
+      <div class="tab-panel" data-group="customer" id="tab-customer-excel">
+        <div class="dropzone" id="customerExcelDropzone">
+          Drop a <strong>.xlsx / .xls / .csv</strong> file here, or click to browse
+        </div>
+        <input type="file" id="customerExcelFileInput" accept=".xlsx,.xls,.csv">
+        <div class="file-status" id="customerExcelFileStatus"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="checkBtn" disabled>Find Matches &amp; Duplicates</button>
+  </div>
+
+  <div class="stats" id="stats" style="display:none;"></div>
+
+  <div class="results" id="results"></div>
+
+  <p class="footnote">Idea By - Dhaka North Division</p>
+</div>
+
+<script>
+let staffMode = 'paste';       // 'paste' or 'excel'
+let staffStructured = null;    // extracted phone records when staff excel is used
+let staffExcelLoaded = false;
+
+let customerMode = 'paste';    // 'paste' or 'excel'
+let customerStructured = null; // extracted phone records when customer excel is used
+let customerExcelLoaded = false;
+
+// ---------- Tabs (shared by both groups) ----------
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const group = btn.dataset.group;
+    document.querySelectorAll(`.tab-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+    document.querySelectorAll(`.tab-panel[data-group="${group}"]`).forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${group}-${btn.dataset.mode}`).classList.add('active');
+    if (group === 'staff') staffMode = btn.dataset.mode;
+    else customerMode = btn.dataset.mode;
+    updateButton();
+  });
+});
+
+// ---------- Generic Excel drop/upload wiring ----------
+function setupExcelUpload(dropEl, inputEl, statusEl, onParsed) {
+  dropEl.addEventListener('click', () => inputEl.click());
+  dropEl.addEventListener('dragover', e => { e.preventDefault(); dropEl.classList.add('drag'); });
+  dropEl.addEventListener('dragleave', () => dropEl.classList.remove('drag'));
+  dropEl.addEventListener('drop', e => {
+    e.preventDefault();
+    dropEl.classList.remove('drag');
+    if (e.dataTransfer.files.length) readExcel(e.dataTransfer.files[0]);
+  });
+  inputEl.addEventListener('change', e => {
+    if (e.target.files.length) readExcel(e.target.files[0]);
+  });
+  function readExcel(file) {
+    const reader = new FileReader();
+    reader.onload = evt => {
+      try {
+        const wb = XLSX.read(evt.target.result, { type: 'array', cellDates: true });
+        const combined = {};
+        let totalRows = 0;
+        wb.SheetNames.forEach(sheetName => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: null });
+          combined[sheetName] = rows;
+          totalRows += rows.length;
+        });
+        const phones = extractPhones(combined);
+        statusEl.textContent = `✓ ${file.name} — ${totalRows} row(s), ${phones.length} phone number(s) found`;
+        statusEl.classList.remove('error');
+        statusEl.classList.add('show');
+        onParsed(phones);
+      } catch (err) {
+        statusEl.textContent = `✗ Could not read file: ${err.message}`;
+        statusEl.classList.add('show', 'error');
+        onParsed(null);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+setupExcelUpload(
+  document.getElementById('staffExcelDropzone'),
+  document.getElementById('staffExcelFileInput'),
+  document.getElementById('staffExcelFileStatus'),
+  phones => { staffStructured = phones; staffExcelLoaded = !!phones; updateButton(); }
+);
+
+setupExcelUpload(
+  document.getElementById('customerExcelDropzone'),
+  document.getElementById('customerExcelFileInput'),
+  document.getElementById('customerExcelFileStatus'),
+  phones => { customerStructured = phones; customerExcelLoaded = !!phones; updateButton(); }
+);
+
+// ---------- Button state ----------
+const staffPasteInput = document.getElementById('staffPasteInput');
+const customerPasteInput = document.getElementById('customerPasteInput');
+const checkBtn = document.getElementById('checkBtn');
+const statsEl = document.getElementById('stats');
+const resultsEl = document.getElementById('results');
+
+
+staffPasteInput.addEventListener('input', updateButton);
+customerPasteInput.addEventListener('input', updateButton);
+function updateButton() {
+  const staffReady = staffMode === 'paste'
+    ? staffPasteInput.value.trim().length > 0
+    : staffExcelLoaded;
+  const customerReady = customerMode === 'paste'
+    ? customerPasteInput.value.trim().length > 0
+    : customerExcelLoaded;
+  checkBtn.disabled = !(staffReady && customerReady);
+}
+
+// ---------- Phone normalisation ----------
+function normalizePhone(raw) {
+  let s = String(raw).replace(/\D/g, '');
+  if (s.length === 13 && s.startsWith('880')) s = '0' + s.slice(3);
+  else if (s.length === 12 && s.startsWith('880')) s = '0' + s.slice(3);
+  else if (s.length === 11 && s.startsWith('880')) s = '0' + s.slice(2);
+  else if (s.length === 10 && s.startsWith('1')) s = '0' + s;
+  return s;
+}
+function looksLikePhone(s) {
+  const d = String(s).replace(/\D/g, '');
+  return d.length >= 10 && d.length <= 13;
+}
+
+// ---------- Recursive scan (works on JSON trees and Excel-converted row objects) ----------
+function extractPhones(data) {
+  const results = [];
+  const phoneKeyRe = /phone|mobile|bkash|bikash|nagad|rocket|dfsaccount|account.?no|number|contact|msisdn|cell/i;
+  const namePatterns  = [/member.?name/i, /staff.?name/i, /employee.?name/i, /customer.?name/i, /client.?name/i, /^name$/i, /name/i];
+  const idPatterns    = [/member.?code/i, /member.?id/i, /staff.?id/i, /employee.?id/i, /^pin$/i, /pin/i, /^id$/i, /^code$/i, /code/i, /id/i];
+  const typePatterns  = [/dfstype/i, /wallet.?type/i, /designation/i, /design.?letter/i, /^type$/i];
+  const extraPatterns = [/branch/i, /workstation/i, /region/i];
+
+  function findLocal(obj, patterns) {
+    for (const re of patterns) {
+      const k = Object.keys(obj).find(k => re.test(k) && (typeof obj[k] === 'string' || typeof obj[k] === 'number'));
+      if (k) return obj[k];
+    }
+    return null;
+  }
+
+  function walk(node, ctx) {
+    if (Array.isArray(node)) {
+      node.forEach(item => walk(item, ctx));
+    } else if (node && typeof node === 'object') {
+      const name = findLocal(node, namePatterns) ?? ctx.name;
+      const id = findLocal(node, idPatterns) ?? ctx.id;
+      const type = findLocal(node, typePatterns) ?? ctx.type;
+      const extra = findLocal(node, extraPatterns) ?? ctx.extra;
+      const newCtx = { name, id, type, extra };
+      for (const [k, v] of Object.entries(node)) {
+        if (v && typeof v === 'object') {
+          walk(v, newCtx);
+        } else if (typeof v === 'string' || typeof v === 'number') {
+          const isPhoneField = phoneKeyRe.test(k);
+          if ((isPhoneField && looksLikePhone(v)) || (!isPhoneField && looksLikePhone(v) && /^0?\+?8?8?0?1[3-9]/.test(String(v).replace(/[\s-]/g,'')))) {
+            const norm = normalizePhone(v);
+            if (norm.length === 11 && norm.startsWith('01')) {
+              results.push({ raw: String(v), norm, field: k, name: name || '—', id: id || '—', type: type || '', extra: extra || '' });
+            }
+          }
+        }
+      }
+    }
+  }
+  walk(data, { name: null, id: null, type: null, extra: null });
+  return results;
+}
+
+function parsePasted(text) {
+  const lines = text.split(/[\r\n,\t;]+/).map(s => s.trim()).filter(Boolean);
+  return lines.map(raw => ({ raw, norm: normalizePhone(raw) })).filter(x => x.norm.length === 11);
+}
+
+// Returns a flat list of {raw, norm, name, id, type, extra, field} regardless
+// of whether the source was pasted plain numbers or an uploaded Excel file.
+function getPersonList(mode, structured, pasteEl) {
+  if (mode === 'excel' && structured) return structured;
+  const pasted = parsePasted(pasteEl.value);
+  return pasted.map(p => ({ raw: p.raw, norm: p.norm, name: '', id: '', type: '', extra: '', field: '' }));
+}
+
+// Collapse repeated records for the same person/entry into one row with a count,
+// so repeated transactions from the same person aren't mistaken for duplicates.
+// For plain pasted numbers (no name/id), every repeat of the same number
+// collapses into a single row whose count reflects how many times it appeared.
+function groupByNumberAndIdentity(list) {
+  const byNorm = {};
+  list.forEach(e => (byNorm[e.norm] = byNorm[e.norm] || []).push(e));
+  const grouped = {};
+  Object.entries(byNorm).forEach(([norm, entries]) => {
+    const byPerson = {};
+    entries.forEach(e => {
+      const key = (e.id || '') + '|' + (e.name || '');
+      if (!byPerson[key]) byPerson[key] = { name: e.name, id: e.id, type: e.type, extra: e.extra, field: e.field, count: 0 };
+      byPerson[key].count++;
+    });
+    grouped[norm] = Object.values(byPerson);
+  });
+  return grouped;
+}
+
+checkBtn.addEventListener('click', runCheck);
+
+function runCheck() {
+  const staffList = getPersonList(staffMode, staffStructured, staffPasteInput);
+  const customerList = getPersonList(customerMode, customerStructured, customerPasteInput);
+
+  const staffByNorm = groupByNumberAndIdentity(staffList);
+  const staffDupes = Object.entries(staffByNorm).filter(([,v]) => v.length > 1);
+
+  const customerByNorm = groupByNumberAndIdentity(customerList);
+  const customerDupes = Object.entries(customerByNorm).filter(([,v]) => v.length > 1);
+
+  const crossMatches = [];
+  Object.keys(staffByNorm).forEach(norm => {
+    if (customerByNorm[norm]) {
+      crossMatches.push({ norm, staff: staffByNorm[norm], customer: customerByNorm[norm] });
+    }
+  });
+
+  renderStats(staffList.length, customerList.length, crossMatches, staffDupes, customerDupes);
+  renderResults(crossMatches, staffDupes, customerDupes);
+}
+
+function renderStats(staffTotal, customerTotal, cross, staffDupes, customerDupes) {
+  statsEl.style.display = 'grid';
+  statsEl.innerHTML = `
+    <div class="stat"><div class="n">${staffTotal}</div><div class="l">Staff numbers loaded</div></div>
+    <div class="stat"><div class="n">${customerTotal}</div><div class="l">Customer numbers loaded</div></div>
+    <div class="stat ${cross.length ? 'warn' : ''}"><div class="n">${cross.length}</div><div class="l">Staff # found in customer data</div></div>
+    <div class="stat ${(staffDupes.length+customerDupes.length) ? 'warn' : ''}"><div class="n">${staffDupes.length + customerDupes.length}</div><div class="l">Internal duplicates</div></div>
+  `;
+}
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function personLabel(p) {
+  return p.name ? esc(p.name) : '<span class="tag">pasted number</span>';
+}
+
+function renderResults(cross, staffDupes, customerDupes) {
+  resultsEl.classList.add('show');
+  let html = '';
+
+  // 1. Cross matches — the main flag
+  html += `<section class="result-block">
+    <div class="block-head">
+      <h3>Staff numbers found in customer data <span class="badge ${cross.length?'warn':''}">${cross.length}</span></h3>
+      ${cross.length ? `<button class="export-btn" onclick="exportCSV('cross')">Export CSV</button>` : ''}
+    </div>
+    <p class="desc">A staff member's phone number also appears in the customer transaction data — worth checking.</p>`;
+  if (!cross.length) {
+    html += `<div class="empty-note">No staff number was found in the customer data.</div>`;
+  } else {
+    html += `<table><thead><tr><th>Number</th><th>Staff name</th><th>PIN/Code</th><th>Role/Branch</th><th>Matched to (customer)</th></tr></thead><tbody>`;
+    cross.forEach(c => {
+      const custLabel = c.customer.map(cu =>
+        `${personLabel(cu)}${cu.id ? ' ('+esc(cu.id)+')' : ''}${cu.type ? ` <span class="tag">${esc(cu.type)}</span>` : ''} — ${cu.count} record${cu.count>1?'s':''}`
+      ).join('<br>');
+      c.staff.forEach((s,i) => {
+        html += `<tr>
+          <td class="num">${i===0 ? esc(c.norm) : ''}</td>
+          <td>${personLabel(s)}${s.count>1?` <span class="tag">${s.count} records</span>`:''}</td>
+          <td>${esc(s.id||'')}</td>
+          <td>${s.extra ? esc(s.extra) : ''}</td>
+          <td>${i===0 ? custLabel : ''}</td>
+        </tr>`;
+      });
+    });
+    html += `</tbody></table>`;
+  }
+  html += `</section>`;
+
+  // 2. Duplicates within customer data
+  html += `<section class="result-block">
+    <div class="block-head">
+      <h3>Duplicates within customer data <span class="badge ${customerDupes.length?'warn':''}">${customerDupes.length}</span></h3>
+      ${customerDupes.length ? `<button class="export-btn" onclick="exportCSV('customer')">Export CSV</button>` : ''}
+    </div>
+    <p class="desc">Same number belongs to more than one different entry — repeat transactions from the same person aren't counted.</p>`;
+  if (!customerDupes.length) {
+    html += `<div class="empty-note">No duplicates found in the customer data.</div>`;
+  } else {
+    html += `<table><thead><tr><th>Number</th><th>Name</th><th>ID</th><th>Type</th><th>Records</th></tr></thead><tbody>`;
+    customerDupes.forEach(([norm, entries]) => {
+      entries.forEach((e,i) => {
+        html += `<tr><td class="num">${i===0 ? esc(norm) : ''}</td><td>${personLabel(e)}</td><td>${esc(e.id||'')}</td><td>${e.type?`<span class="tag">${esc(e.type)}</span>`:''}</td><td class="num">${e.count}</td></tr>`;
+      });
+    });
+    html += `</tbody></table>`;
+  }
+  html += `</section>`;
+
+  // 3. Duplicates within staff list
+  html += `<section class="result-block">
+    <div class="block-head">
+      <h3>Duplicates within staff list <span class="badge ${staffDupes.length?'warn':''}">${staffDupes.length}</span></h3>
+      ${staffDupes.length ? `<button class="export-btn" onclick="exportCSV('staff')">Export CSV</button>` : ''}
+    </div>
+    <p class="desc">Same phone number is assigned to more than one staff member — likely a data entry issue worth checking.</p>`;
+  if (!staffDupes.length) {
+    html += `<div class="empty-note">No number is shared across two different staff members.</div>`;
+  } else {
+    html += `<table><thead><tr><th>Number</th><th>Name</th><th>PIN/Code</th><th>Role/Branch</th><th>Records</th></tr></thead><tbody>`;
+    staffDupes.forEach(([norm, entries]) => {
+      entries.forEach((e,i) => {
+        html += `<tr><td class="num">${i===0 ? esc(norm) : ''}</td><td>${personLabel(e)}</td><td>${esc(e.id||'')}</td><td>${e.extra ? esc(e.extra) : ''}</td><td class="num">${e.count}</td></tr>`;
+      });
+    });
+    html += `</tbody></table>`;
+  }
+  html += `</section>`;
+
+  resultsEl.innerHTML = html;
+  window._lastResults = { cross, staffDupes, customerDupes };
+}
+
+function exportCSV(kind) {
+  const r = window._lastResults;
+  if (!r) return;
+  let rows = [];
+  if (kind === 'cross') {
+    rows.push(['Number','Staff Name','PIN/Code','Role/Branch','Staff Records','Matched Customer','Customer ID','Type','Customer Records']);
+    r.cross.forEach(c => {
+      c.staff.forEach(s => {
+        c.customer.forEach(cu => {
+          rows.push([c.norm, s.name||'(pasted number)', s.id, s.extra, s.count, cu.name||'(pasted number)', cu.id, cu.type, cu.count]);
+        });
+      });
+    });
+  } else if (kind === 'customer') {
+    rows.push(['Number','Name','ID','Type','Records']);
+    r.customerDupes.forEach(([norm, entries]) => entries.forEach(e => rows.push([norm, e.name||'(pasted number)', e.id||'', e.type||'', e.count||''])));
+  } else if (kind === 'staff') {
+    rows.push(['Number','Name','PIN/Code','Role/Branch','Records']);
+    r.staffDupes.forEach(([norm, entries]) => entries.forEach(e => rows.push([norm, e.name||'(pasted number)', e.id||'', e.extra||'', e.count||''])));
+  }
+  const csv = rows.map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `phone_${kind}_report.csv`;
+  a.click();
+}
+</script>
+</body>
+</html>
